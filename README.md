@@ -1,46 +1,26 @@
+# UniqOS
+
+**A from-scratch x86_64 operating system: custom kernel, drivers, TCP/IP stack, graphical desktop, and basic web browser.**
+
+UniqOS is a small hobby/research operating system written in C and x86_64
+assembly. It boots via GRUB/Multiboot2 into a 1024x768 framebuffer, runs a
+cooperative scheduler, initializes VirtIO networking, and provides a windowed
+desktop with a terminal, editor, file manager, system monitor, and HTTP
+browser. It is not a Linux distribution or a BSD fork.
+
 <p align="center">
-  <img src="assets/logo.jpg" alt="UniqOS Logo" width="400">
+  <img src="assets/logo.jpg" alt="UniqOS logo" width="320">
 </p>
 
-<h1 align="center">UniqOS — A Custom Operating System Built by Humans + AI</h1>
+## Status
 
-<p align="center">
-  <strong>Bare-metal x86_64 · GRUB/Multiboot2 · TCP/IP networking · GUI desktop · Working web browser</strong>
-</p>
-
-<p align="center">
-  <em>Built from absolute zero — not a Linux distro, not a BSD fork. 100% custom kernel, drivers, network stack, and GUI.</em>
-</p>
-
----
-
-## Why Does This Exist?
-
-**I knew this day would come. I just passively evolved a custom operating system.**
-
-Not a Linux distro or spin-off. A totally custom OS. It runs. It has a GUI, TCP/IP capacity, and a working web browser. I used free tools. It cost me nothing — all the code was written with the help of LLMs.
-
-This is a **hobby OS**, built in the open, as an inspiration to anyone who thinks building an operating system is out of reach. It's my personal milestone and a living artifact of how far AI-assisted development has come.
-
-**Today — July 18, 2026 — it WORKS.** I can browse the web from a completely unique fingerprint, running in VirtualBox on a Linux host.
-
----
-
-## The Bigger Picture: AI Progress Toward AGI
-
-Every version of this OS is a **benchmark for AI capability**. The question isn't "can AI write code?" — it's "how autonomously can AI build complex systems?"
-
-### The Real Shift: From "Write Code" to "Run Experiments"
-
-```
-2024: "Write me a browser" → generates broken code
-2026: "Port NetSurf" → agent tries 50 approaches, returns working diff
-2028: "Build me a browser engine" → agent designs architecture, writes spec, implements, verifies
-```
-
-The unit of work changes from **"lines of code"** to **"verified system behaviors."**
-
-This project is a data point on that curve. Each AI-assisted capability added to UniqOS (TCP stack, browser parsing, styled rendering) represents a milestone in what AI can achieve when paired with human architecture and verification.
+Experimental research prototype. The codebase is roughly 8,000 lines and
+demonstrates a working vertical slice, not a production or POSIX-compatible
+OS. It was developed as an experiment in AI-assisted systems
+programming: an LLM supplied substantial code generation under human design,
+integration, and manual verification. It is not a benchmark of autonomous
+agent frameworks and has no automated test suite. See
+[Current Limitations](#current-limitations) for the concrete constraints.
 
 ---
 
@@ -95,7 +75,7 @@ UniqOS is a from-scratch x86_64 operating system with approximately **8,000 line
 ### Boot & Kernel
 | Component | Description |
 |---|---|
-| **Boot** | GRUB/Multiboot2 -> 64-bit long mode, boots via `boot.S`/`boot64.S` |
+| **Boot** | GRUB/Multiboot2 -> 32-bit entry and long-mode setup in `boot.S` (plus a reference `boot32.S`) |
 | **Memory** | Physical Memory Manager (PMM) + Virtual Memory Manager (VMM) with paging |
 | **Heap** | Custom `kmalloc`/`kfree` allocator for kernel objects |
 | **Interrupts** | IDT, PIC, PIT (100Hz timer), syscall gate |
@@ -110,14 +90,14 @@ UniqOS is a from-scratch x86_64 operating system with approximately **8,000 line
 | **NIC** | `virtio_net` — paravirtualized network adapter, interrupt-driven |
 | **PCI** | PCI bus enumeration for device discovery |
 
-### Network Stack (Full TCP/IP)
+### Network Stack (custom TCP/IP subset)
 | Component | Description |
 |---|---|
 | **Ethernet** | Raw frame TX/RX via virtio |
 | **ARP** | Address Resolution Protocol — resolves IP->MAC, caches entries |
 | **IP** | Internet Protocol — packet routing, checksums |
 | **ICMP** | Ping support (echo request/reply) |
-| **TCP** | Full state machine — SYN/SYN-ACK/ACK, `tcp_send`/`tcp_close`, sequence tracking |
+| **TCP** | Basic state machine — SYN/SYN-ACK/ACK, `tcp_send`/`tcp_close`, sequence tracking |
 | **DNS** | UDP-based DNS resolution with callback |
 | **HTTP** | HTTP 1.0 GET requests, chunked header parsing, fetch callback |
 
@@ -145,7 +125,7 @@ UniqOS is a from-scratch x86_64 operating system with approximately **8,000 line
 - **Storage**: No persistent filesystem (VFS is in-memory only)
 - **Graphics**: No hardware acceleration, software rendering only
 - **Scheduler**: Cooperative only — no preemption, no SMP
-- **Testing**: No automated test suite; manual QA via `qa.py`
+- **Testing**: No automated test suite; verification is manual via VirtualBox/QEMU boot runs
 
 ---
 
@@ -195,35 +175,13 @@ make run-qemu   # Builds and runs with serial output
 
 ---
 
-## AI Frameworks That Inspired This Project
-
-This project was built with assistance from frontier LLMs. The following multi-agent frameworks represent the trajectory of AI capability that makes projects like this possible:
-
-| Framework | Stars | Type | Best For |
-|---|---|---|---|
-| AutoGPT | 185K | Autonomous agent loop | Single agent with tools |
-| AutoGen (Microsoft) | 60K | Multi-agent conversation | Agent teams, code generation |
-| crewAI | ~20K | Role-based crews | Structured workflows |
-| CAMEL | 17K | Multi-agent framework | Research, scaling laws |
-| ChatDev | 34K | Virtual software company | Simulated dev teams |
-| AgentVerse | 5K | Multi-agent deployment | Applications |
-| Langroid | 4K | Multi-agent programming | Dev-focused |
-| Generative Agents | 22K | Simulated society | Social simulation |
-
-> **Note**: These frameworks *inspired* the development approach. UniqOS was built primarily with direct LLM assistance (single-agent + human steering), not autonomous multi-agent swarms.
-
-The trajectory is clear: each generation of these frameworks reduces the gap between human intent and working software. UniqOS is a data point on that curve.
-
----
-
 ## File Map
 
 ```
 UniqOS/
 ├── assets/               # Screenshots and logo for README
-├── qa_shots/             # Full-resolution screenshots
 ├── x86_64/
-│   ├── boot.S / boot64.S # Bootloader entry (GRUB -> long mode)
+│   ├── boot.S / boot32.S # Multiboot2 entry and long-mode setup
 │   ├── kernel.c          # Main kernel entry point
 │   ├── kernel.h          # Kernel API and platform defines
 │   ├── Makefile          # Build system (clang-21 cross-compiler)
@@ -266,17 +224,3 @@ UniqOS/
 
 ## License
 MIT License — see [LICENSE](LICENSE) for details.
-
----
-
-<p align="center">
-  <strong>⚠️ WORK IN PROGRESS</strong><br>
-  <em>This project is under active construction — it is a research tool for testing the limits of current AI agent swarms and frameworks. Nothing here is stable or final. Everything is an experiment.</em>
-</p>
-
-Getting a **working browser** was one of the toughest parts — a full TCP/IP stack from scratch, DNS resolution, HTTP parsing, then a DOM engine, layout, and styled renderer all had to align before a single webpage appeared on screen. If you want another project that pushes the same boundaries, try a **physics engine** from scratch: constraint solvers, collision detection, continuous integration tests in a simulated environment — it exercises the same kind of cross-layer reasoning that separates toy demos from real working systems.
-
-<p align="center">
-  <strong>Built in the open. For the curious. For the future.</strong><br>
-  <em>"The best way to predict the future is to build it."</em>
-</p>
